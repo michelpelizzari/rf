@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Chá de Casa Nova 🎁</title>
+<style>
+  body { font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#eaffc4; margin:0; padding:20px; }
+  header { text-align:center; margin-bottom:20px; }
+  h1 { color:#b0e286; margin-bottom:10px; }
+
+  .info-text {
+    text-align: center;
+    font-size: 16px;
+    font-weight: 600;
+    color: #333;
+    background: #e4f5d5;
+    padding: 15px 20px;
+    border-radius: 12px;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    margin-bottom: 20px;
+    line-height: 1.4;
+  }
+
+  .tabs { display:flex; justify-content:center; gap:10px; margin-bottom:20px; flex-wrap:wrap; }
+  .tab { padding:10px 20px; border-radius:12px; cursor:pointer; font-weight:600; transition:0.3s; color:#333; background:none; border:1px solid #ccc; }
+  .tab.active { box-shadow: 0 4px 8px rgba(0,0,0,0.2); background:#e4f5d5; }
+
+  .container { display:flex; gap:20px; flex-wrap:wrap; justify-content:center; }
+  .card { background:#fff8f0; border-radius:16px; padding:20px; width:300px; box-shadow:0 5px 15px rgba(0,0,0,0.1);}
+  h3 { text-align:center; margin-top:0; }
+
+  ul { list-style:none; padding:0; margin:0; }
+  li { display:flex; justify-content:space-between; align-items:center; padding:10px; margin-bottom:10px; background:#f1f7e7; border-radius:10px; border:1px solid #ffd6d6; }
+
+  button {
+    border: none;
+    padding: 8px 14px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.3s ease;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+  }
+  .btn-reserve { background: #0b76ff; color: #fff; }
+  .btn-reserve:hover { background:#005ce6; transform: scale(1.05); box-shadow: 0 5px 10px rgba(0,0,0,0.2); }
+  .btn-reserve:active { transform: scale(0.95); box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+
+  .btn-remove { background:#ff3c38; color:#fff; margin-left:5px; }
+  .btn-remove:hover { background:#cc2a25; transform: scale(1.05); box-shadow:0 5px 10px rgba(0,0,0,0.2); }
+  .btn-remove:active { transform: scale(0.95); box-shadow:0 2px 5px rgba(0,0,0,0.2); }
+
+  .small { font-size:13px; color:#555; text-align:center; }
+  .reservedBy { font-size: 13px; color:#333; max-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qty-badge { background:#b0e286; color:#fff; padding:3px 7px; border-radius:8px; font-weight:700; font-size:13px; margin-right:5px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Chá de Casa Nova 🎉</h1>
+  <p class="info-text">
+    Estamos construindo nosso cantinho com muito amor.<br>
+    Se quiser nos ajudar a temperar essa nova fase, escolha um presente da lista e marque o seu.<br>
+    Com carinho, Rafa & Arthur 💚<br>
+    Data : 07/12/2025<br>
+    Obs: os itens nas cores preta, cinza ou de inox
+  </p>
+</header>
+
+<div class="tabs">
+  <div class="tab active" data-category="Todos">Todos</div>
+  <div class="tab" data-category="Cozinha">Cozinha 🍳</div>
+  <div class="tab" data-category="Quarto">Quarto 🛏️</div>
+  <div class="tab" data-category="Banheiro">Banheiro 🚿</div>
+</div>
+
+<div class="container">
+  <div class="card">
+    <h3>Presentes disponíveis</h3>
+    <ul id="availableList"></ul>
+    <p id="emptyAvailable" class="small" style="display:none">Nenhum presente disponível.</p>
+  </div>
+
+  <div class="card">
+    <h3>Presentes reservados</h3>
+    <ul id="reservedList"></ul>
+    <p id="emptyReserved" class="small" style="display:none">Nenhum presente reservado.</p>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
+import { getDatabase, ref, onValue, push, set, get, remove } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBgj7-saY67HyDNVcR_Ephnrhh1D6GZEcA",
+  authDomain: "chadecasarafa.firebaseapp.com",
+  databaseURL: "https://chadecasarafa-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "chadecasarafa",
+  storageBucket: "chadecasarafa.appspot.com",
+  messagingSenderId: "573130377267",
+  appId: "1:573130377267:web:aa5a32a8657b6e3b17fb46"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+const availableRef = ref(db, 'available');
+const reservedRef = ref(db, 'reserved');
+
+// Itens iniciais atualizados conforme sua lista
+const initialItems = [
+  // Cozinha 🍳
+  { name:"Potes de vidro", qty:10, category:"Cozinha" },
+  { name:"Forma", qty:2, category:"Cozinha" },
+  { name:"Jogo de sobremesa", qty:1, category:"Cozinha" },
+  { name:"Jogo americano", qty:2, category:"Cozinha" },
+  { name:"Batedeira", qty:1, category:"Cozinha" },
+  { name:"Ralador", qty:1, category:"Cozinha" },
+  { name:"Escorredor de macarrão", qty:1, category:"Cozinha" },
+  { name:"Tábua de corte (vidro)", qty:1, category:"Cozinha" },
+  { name:"Pote para Frios", qty:1, category:"Cozinha" },
+  { name:"Conjunto de colheres de silicone", qty:1, category:"Cozinha" },
+  { name:"Triturador elétrico", qty:1, category:"Cozinha" },
+  { name:"Travessa", qty:3, category:"Cozinha" },
+  { name:"Kit churrasco", qty:1, category:"Cozinha" },
+  { name:"Escorredor de louça", qty:1, category:"Cozinha" },
+  { name:"Copos para cerveja", qty:1, category:"Cozinha" },
+  { name:"Porta temperos giratório", qty:1, category:"Cozinha" },
+  { name:"Potes herméticos", qty:10, category:"Cozinha" },
+  { name:"Peneiras de vários tamanhos", qty:1, category:"Cozinha" },
+  { name:"Copos", qty:2, category:"Cozinha" },
+  { name:"Kit pano de louça", qty:5, category:"Cozinha" },
+  { name:"Lixeiro cozinha", qty:1, category:"Cozinha" },
+  { name:"Forma de pizza", qty:1, category:"Cozinha" },
+  { name:"Jarra de vidro", qty:1, category:"Cozinha" },
+  { name:"Térmica de café grande", qty:1, category:"Cozinha" },
+  { name:"Térmica de café pequena", qty:1, category:"Cozinha" },
+  { name:"Descanso de panela", qty:4, category:"Cozinha" },
+  { name:"Kit medidor de líquidos", qty:1, category:"Cozinha" },
+  { name:"Escova para lavar louça", qty:2, category:"Cozinha" },
+  { name:"Mochila térmica", qty:1, category:"Cozinha" },
+  { name:"Moedor de pimenta", qty:1, category:"Cozinha" },
+  { name:"Forma de bolo", qty:1, category:"Cozinha" },
+  { name:"Kit com 6 taças", qty:1, category:"Cozinha" },
+  { name:"Kit com 12 taças", qty:1, category:"Cozinha" },
+  { name:"Suporte para detergente", qty:1, category:"Cozinha" },
+
+  // Quarto 🛏️
+  { name:"Colcha de casal", qty:1, category:"Quarto" },
+  { name:"Jogo de cama casal", qty:3, category:"Quarto" },
+  { name:"Almofadas para sofá", qty:5, category:"Quarto" },
+  { name:"Cortina para quarto", qty:2, category:"Quarto" },
+  { name:"Travesseiros", qty:3, category:"Quarto" },
+  { name:"Cestos organizadores", qty:2, category:"Quarto" },
+  { name:"Colchão de casal", qty:1, category:"Quarto" },
+  { name:"Colchão solteiro", qty:1, category:"Quarto" },
+
+  // Banheiro 🚿
+  { name:"Toalhas de banho", qty:4, category:"Banheiro" },
+  { name:"Toalhas de rosto", qty:6, category:"Banheiro" },
+  { name:"Kit tapete para banheiro", qty:2, category:"Banheiro" },
+  { name:"Porta escova de dentes", qty:1, category:"Banheiro" },
+  { name:"Saboneteira", qty:1, category:"Banheiro" },
+  { name:"Cesto de roupas sujas", qty:1, category:"Banheiro" },
+  { name:"Aromatizador de ambiente", qty:1, category:"Banheiro" }
+];
+
+async function initializeDatabase() {
+  const snapshot = await get(availableRef);
+  if (!snapshot.exists()) {
+    // Popula os itens iniciais no banco
+    for (const item of initialItems) {
+      await push(availableRef, item);
+    }
+  }
+}
+
+initializeDatabase();
+
+const availableList = document.getElementById('availableList');
+const reservedList = document.getElementById('reservedList');
+const emptyAvailable = document.getElementById('emptyAvailable');
+const emptyReserved = document.getElementById('emptyReserved');
+
+let currentCategory = "Todos";
+
+const tabs = document.querySelectorAll('.tab');
+tabs.forEach(tab => {
+  tab.addEventListener('click', () => {
+    tabs.forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    currentCategory = tab.getAttribute('data-category');
+    renderLists();
+  });
+});
+
+let availableItems = {};
+let reservedItems = {};
+
+// Atualiza os dados em tempo real
+onValue(availableRef, (snapshot) => {
+  availableItems = snapshot.val() || {};
+  renderLists();
+});
+
+onValue(reservedRef, (snapshot) => {
+  reservedItems = snapshot.val() || {};
+  renderLists();
+});
+
+function filterByCategory(item) {
+  return currentCategory === "Todos" || item.category === currentCategory;
+}
+
+function renderLists() {
+  availableList.innerHTML = '';
+  reservedList.innerHTML = '';
+
+  // Filtra disponíveis por categoria e quantidade > 0
+  const availableFiltered = Object.entries(availableItems).filter(([key, item]) => filterByCategory(item) && item.qty > 0);
+  // Filtra reservados por categoria e quantidade > 0
+  const reservedFiltered = Object.entries(reservedItems).filter(([key, item]) => filterByCategory(item) && item.qty > 0);
+
+  if (availableFiltered.length === 0) {
+    emptyAvailable.style.display = 'block';
+  } else {
+    emptyAvailable.style.display = 'none';
+    for (const [key, item] of availableFiltered) {
+      const li = document.createElement('li');
+      li.innerHTML = `
+        <div><span class="qty-badge">${item.qty}</span>${item.name}</div>
+        <button class="btn-reserve" data-key="${key}">Reservar</button>
+      `;
+      availableList.appendChild(li);
+    }
+  }
+
+  if (reservedFiltered.length === 0) {
+    emptyReserved.style.display = 'block';
+  } else {
+    emptyReserved.style.display = 'none';
+    for (const [key, item] of reservedFiltered) {
+      const li = document.createElement('li');
+
+      let namesDisplay = '';
+      if (item.reservedBy && Array.isArray(item.reservedBy)) {
+        namesDisplay = item.reservedBy.join(', ');
+      } else if (item.reservedBy && typeof item.reservedBy === 'string') {
+        // Para caso antigo
+        namesDisplay = item.reservedBy;
+      }
+
+      li.innerHTML = `
+        <div>
+          <span class="qty-badge">${item.qty}</span>${item.name} <br>
+          <span class="reservedBy" title="${namesDisplay}">Reservado por: ${namesDisplay}</span>
+        </div>
+        <button class="btn-remove" data-key="${key}">Remover</button>
+      `;
+      reservedList.appendChild(li);
+    }
+  }
+
+  attachEventListeners();
+}
+
+function attachEventListeners() {
+  document.querySelectorAll('.btn-reserve').forEach(btn => {
+    btn.onclick = () => {
+      const key = btn.getAttribute('data-key');
+      const item = availableItems[key];
+      reserveItem(key, item);
+    };
+  });
+
+  document.querySelectorAll('.btn-remove').forEach(btn => {
+    btn.onclick = () => {
+      const key = btn.getAttribute('data-key');
+      const item = reservedItems[key];
+      removeReservation(key, item);
+    };
+  });
+}
+
+// Função para reservar item com verificação de nome e evitar duplicidade
+async function reserveItem(key, item) {
+  try {
+    if (item.qty <= 0) {
+      alert('Item esgotado!');
+      return;
+    }
+
+    // Pede o nome para reservar
+    let name = prompt('Digite seu nome para reservar este item:', '');
+    if (name === null) return; // Cancelou
+    name = name.trim();
+    if (!name) {
+      alert('Nome inválido.');
+      return;
+    }
+
+    // Verifica se já existe reserva desse item com esse nome
+    const reservedSnapshot = await get(reservedRef);
+    let reservedDataKey = null;
+    let reservedDataValue = null;
+
+    if (reservedSnapshot.exists()) {
+      reservedSnapshot.forEach(child => {
+        const val = child.val();
+        if (val.name === item.name && val.category === item.category) {
+          reservedDataKey = child.key;
+          reservedDataValue = val;
+        }
+      });
+    }
+
+    if (reservedDataValue) {
+      // Verifica se nome já está na lista de reservedBy
+      let reservedByList = Array.isArray(reservedDataValue.reservedBy) ? reservedDataValue.reservedBy : [];
+
+      if (typeof reservedDataValue.reservedBy === 'string') {
+        reservedByList = reservedDataValue.reservedBy.split(',').map(n => n.trim());
+      }
+
+      if (reservedByList.includes(name)) {
+        alert('Você já reservou este item com esse nome.');
+        return;
+      }
+
+      // Atualiza quantidade e adiciona nome
+      reservedByList.push(name);
+
+      // Atualiza disponível
+      await set(ref(db, 'available/' + key), {
+        name: item.name,
+        qty: item.qty - 1,
+        category: item.category
+      });
+
+      // Atualiza reservado
+      await set(ref(db, 'reserved/' + reservedDataKey), {
+        name: reservedDataValue.name,
+        qty: reservedDataValue.qty + 1,
+        category: reservedDataValue.category,
+        reservedBy: reservedByList
+      });
+    } else {
+      // Cria novo registro reservado
+      await set(ref(db, 'available/' + key), {
+        name: item.name,
+        qty: item.qty - 1,
+        category: item.category
+      });
+
+      await push(reservedRef, {
+        name: item.name,
+        qty: 1,
+        category: item.category,
+        reservedBy: [name]
+      });
+    }
+
+  } catch (error) {
+    console.error('Erro ao reservar item:', error);
+    alert('Erro ao reservar item. Tente novamente.');
+  }
+}
+
+// Função para remover reserva solicitando nome
+async function removeReservation(key, item) {
+  try {
+    if (item.qty <= 0) {
+      alert('Nenhuma reserva para remover.');
+      return;
+    }
+
+    let name = prompt('Digite seu nome para remover sua reserva deste item:', '');
+    if (name === null) return; // Cancelou
+    name = name.trim();
+    if (!name) {
+      alert('Nome inválido.');
+      return;
+    }
+
+    let reservedByList = Array.isArray(item.reservedBy) ? item.reservedBy : [];
+
+    if (typeof item.reservedBy === 'string') {
+      reservedByList = item.reservedBy.split(',').map(n => n.trim());
+    }
+
+    if (!reservedByList.includes(name)) {
+      alert('Esse nome não está na lista de reservas para este item.');
+      return;
+    }
+
+    // Remove o nome da lista
+    reservedByList = reservedByList.filter(n => n !== name);
+
+    const newQty = item.qty - 1;
+
+    // Atualiza quantidade em available
+    // Para isso, precisamos encontrar o item correspondente na lista available
+    // Procurar pelo item disponível com mesmo nome e categoria
+
+    const availableSnapshot = await get(availableRef);
+    let availableKey = null;
+    let availableItem = null;
+
+    if (availableSnapshot.exists()) {
+      availableSnapshot.forEach(child => {
+        const val = child.val();
+        if (val.name === item.name && val.category === item.category) {
+          availableKey = child.key;
+          availableItem = val;
+        }
+      });
+    }
+
+    if (!availableItem) {
+      // Se não existir item disponível, criar
+      await push(availableRef, {
+        name: item.name,
+        qty: 1,
+        category: item.category
+      });
+    } else {
+      // Atualiza quantidade do disponível
+      await set(ref(db, 'available/' + availableKey), {
+        name: availableItem.name,
+        qty: availableItem.qty + 1,
+        category: availableItem.category
+      });
+    }
+
+    if (newQty <= 0 || reservedByList.length === 0) {
+      // Remove registro reservado
+      await remove(ref(db, 'reserved/' + key));
+    } else {
+      // Atualiza registro reservado
+      await set(ref(db, 'reserved/' + key), {
+        name: item.name,
+        qty: newQty,
+        category: item.category,
+        reservedBy: reservedByList
+      });
+    }
+
+  } catch (error) {
+    console.error('Erro ao remover reserva:', error);
+    alert('Erro ao remover reserva. Tente novamente.');
+  }
+}
+
+</script>
+
+</body>
+</html>
